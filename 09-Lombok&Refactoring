@@ -1,0 +1,103 @@
+#9강. 롬복과 리팩터링 
+
+### 1. 롬복(Lombok)이란?
+
+* **정의:** 자바 코드를 짤 때 필수적이지만 매번 쓰기 귀찮은 반복 코드들(생성자, toString, Getter, Setter 등)을 어노테이션(`@`) 한 줄로 자동 완성해 주는 사기 가득한 라이브러리(도구)다.
+* **효과:** 코드의 길이를 획기적으로 줄여주고, 가독성을 극대화한다.
+
+### 2. 리팩터링(Refactoring)과 로깅(Logging)
+
+* **리팩터링의 진짜 뜻:** 프로그램의 **기능(결과물)은 똑같이 유지**하면서, 내부 소스 코드를 더 깨끗하고, 빠르고, 효율적으로 **구조를 개선하는 모든 작업**을 말한다. (즉, 더 훌륭한 코드로 다듬는 리모델링 작업!)
+* **로깅(Logging) - 왜 `println`을 쓰면 안 될까?:** * 기존에 썼던 `System.out.println()`은 콘솔에 무조건 글자를 찍기 때문에 **서버의 속도와 메모리를 갉아먹는 비효율적인 방식**이다. 실제 서비스에서는 절대 쓰지 않는다.
+* 이를 개선하기 위해 `log.info()`라는 전용 로깅 기능을 쓴다.
+* **블랙박스 비유 (최고의 비유!):** 형진이 말대로 자동차 블랙박스처럼 서버에서 일어나는 일들을 메모리에 무리 주지 않으면서 이쁘게 기록(로그)으로 남겨두는 기술이다.
+
+
+
+---
+
+## 🛠️ 롬복과 리팩터링이 적용된 실제 소스 코드
+
+### ① DTO를 이해하는 뼈대: 엔티티 (`Article.java`)
+
+지저분하게 길었던 생성자 함수와 `toString()` 메서드를 롬복 골뱅이 2개로 완전히 지워버려 코드가 엄청나게 깔끔해졌다.
+
+```java
+package com.example.firstprj.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
+import lombok.AllArgsConstructor; // 롬복: 모든 변수를 품는 생성자 자동 생성
+import lombok.ToString;        // 롬복: toString() 메서드 자동 생성
+
+@Entity
+@AllArgsConstructor // 👈 "public Article(Long id, String title...) 생성자 내가 만들게!"
+@ToString          // 👈 "public String toString() ... 이것도 내가 자동으로 적어줄게!"
+public class Article {
+    @Id // 주민등록
+    @GeneratedValue // 번호 자동생성
+    private Long id;
+
+    @Column
+    private String title;
+
+    @Column
+    private String content;
+}
+
+```
+
+### ② 리팩터링 완료된 컨트롤러 (`ArticleController.java`)
+
+`@Slf4j`를 붙여 블랙박스(로그)를 켜고, 기존의 비효율적인 `System.out.println()`을 모두 `log.info()`로 완전 교체(리팩터링)했다.
+
+```java
+package com.example.firstprj.controller;
+
+import com.example.firstprj.dto.ArticleForm;
+import com.example.firstprj.entity.Article;
+import com.example.firstprj.repository.ArticleRepository;
+import lombok.extern.slf4j.Slf4j; // 롬복: 로깅 라이브러리 자동 주입
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+
+@Controller
+@Slf4j // 🌟 롬복 마법: 이 골뱅이 하나로 이 클래스 안에서 'log.info()' 블랙박스를 쓸 수 있음!
+public class ArticleController {
+    @Autowired
+    private ArticleRepository articleRepository;
+
+    @GetMapping("/articles/new")
+    public String newArticleForm(){
+        return "articles/new";
+    }
+
+    @PostMapping("/articles/create")
+    public String createArticle(ArticleForm form){
+        // 🔧 리팩터링: println을 지우고 log.info() 블랙박스로 전면 교체!
+        log.info(form.toString());
+        
+        // 1. Entity로 변환
+        Article article = form.toEntity();
+        log.info(article.toString());
+
+        // 2. Repository에게 Entity를 db에 저장하게 함
+        Article saved = articleRepository.save(article);
+        log.info(saved.toString());
+        return "";
+    }
+}
+
+```
+
+---
+
+### 💡 핵심 요약 핵심 규칙
+
+1. **롬복을 쓰는 이유:** 개발자가 손가락 아프게 타자 쳐야 하는 노가다 코드(생성자, `toString`)를 롬복이 컴파일할 때 뒤에서 자동으로 채워주기 때문이다.
+2. **리팩터링을 하는 이유:** 단순히 돌아가는 코드를 짜는 것을 넘어, `println`처럼 서버를 느려지게 만드는 요소를 제거하고 `log.info()` 같은 표준 기술을 적용해 **더 건강하고 깨끗한 프로그램**을 만들기 위함이다.
+
