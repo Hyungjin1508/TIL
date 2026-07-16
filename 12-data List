@@ -1,0 +1,61 @@
+#12강. 데이터 목록조회
+>목록 조회를 위해 우리가 입력한 데이터를 객체별로 담아두는 작업이 필요한데 이때 필요한 클래스가 List다.  
+>
+
+##Controller
+```java
+   @GetMapping("/articles") //브라우저로부터 req
+    public String index(Model model){  // 입력한 M에서 가져오기 위해 인자에에 Modle
+        List<Article> articleEntityList = articleRepository.findAll(); // List타입으로 데이터 담기
+        model.addAttribute("articleList",articleEntityList); // articleList키워드로 데이터 전달
+        return "articles/index"; // 우리가 보여주고 싶은 웹페이지 주소를 return
+    }
+}
+```
+>
+##Repository
+```java
+package com.example.firstprj.repository;
+
+import com.example.firstprj.entity.Article;
+import org.springframework.data.repository.CrudRepository;
+
+import java.util.List;
+
+public interface ArticleRepository extends CrudRepository<Article,Long> {
+    @Override
+    List<Article> findAll(); // CrudRepository에 findAll메서드를 List타입으로 오버라이딩
+}
+```
+>
+
+##View(index.mustache)
+```java
+{{>layouts/header}}
+<table class="table">
+    <thead>
+    <tr>
+        <th scope="col">ID</th>
+        <th scope="col">title</th>
+        <th scope="col">content</th>
+    </tr>
+    </thead>
+    <tbody>
+    {{#articleList}}
+
+        <tr>
+            <th>{{id}}</th>
+            <td>{{title}}</td>
+            <td>{{content}}</td>
+        </tr>
+    {{/articleList}}
+    </tbody>
+</table>
+{{>layouts/footer}}
+```
+###이번 시간으로 알게된 것
+- Model클래스는 어떤 타입으로든 데이터를 담을 수 있다
+>실제 Model클래스 형태 : Model.addAttribute(String name, Object value)
+
+- view로 보내지는 데이터(#articleList)가 묶음형일때는 해당 필드(id,title,content)를 3번 반복하는것이다 마치 for문처럼  
+- CrudRepository에 findAll메서드는 List타입이 아니라서 상속 받는 해당 인터페이스에서 오버라이딩을 통한 메서드다.
