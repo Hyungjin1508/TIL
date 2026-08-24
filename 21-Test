@@ -1,0 +1,104 @@
+##21강 테스트 작성하기
+##테스트란?
+>배포 전에 테스트 코드를 통해 배포할때 나오는 비용절감을 하기 위해 서버내부에서 거치는 단계 코드 내부에서 예상 -> 실제 -> 비교 단계를 거쳐 배포후 실제로 데이터가 잘 전달이 되는지 점검하는것
+
+##ArticleServiceTest
+```java
+package com.example.firstprj.service;
+
+import com.example.firstprj.dto.ArticleForm;
+import com.example.firstprj.entity.Article;
+import com.sun.tools.attach.AgentLoadException;
+import jakarta.transaction.Transactional;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest
+class ArticleServiceTest {
+    @Autowired ArticleService articleService;
+
+    @Test
+    void index() {
+        //예상
+        Article a = new Article(1L,"가가가가","1111");
+        Article b = new Article(2L,"나나나나","2222");
+        Article c = new Article(3L,"다다다다","3333");
+
+        List<Article> expected = new ArrayList<Article>(Arrays.asList(a,b,c));
+
+        //실제
+        List<Article> articles = articleService.index();
+
+        //비교
+        assertEquals(expected.toString(),articles.toString());
+    }
+
+    @Test
+    void Index_성공() {
+        //예상
+        Long id = 1L;
+        Article expected = new Article(id,"가가가가","1111");
+
+        //실제
+        Article article = articleService.Index(id);
+
+        //비교
+        assertEquals(expected.toString(),article.toString());
+
+
+    }
+    @Test
+    void Index_실패(){
+
+        //예상
+        Long id = -1L;
+        Article expected = null;
+
+        //실제
+        Article article = articleService.Index(id);
+
+        //비교
+        assertEquals(expected,article);
+
+    }
+
+    @Test
+    void create_성공() {
+        //예상
+        String title = "라라라라";
+        String content = "4444";
+        ArticleForm dto = new ArticleForm(null,title,content);
+        Article expected = new Article(4L,title,content);
+
+        //실제
+        Article article = articleService.create(dto);
+
+        //비교
+        assertEquals(expected.toString(),article.toString());
+    }
+
+    @Test
+    void create_실패() {
+        //예상
+        String title = "라라라라";
+        String content = "4444";
+        ArticleForm dto = new ArticleForm(4L,title,content);
+        Article expected = null;
+
+        //실제
+        Article article = articleService.create(dto);
+
+        //비교
+        assertEquals(expected,article);
+
+    }
+}
+```
+- 테스트를 성공할면 리팩터링을 통해 더 좋은 코드로 만들고 실패하면 디버깅
