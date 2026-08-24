@@ -1,0 +1,59 @@
+#14강 수정 폼 만들기
+##Logic
+V -> C(Get ->find id(db) -> Entity) -> M -> V
+
+##View(Show)
+```java
+{{>layouts/header}}
+<table class="table">
+    <thead>
+    <tr>
+        <th scope="col">ID</th>
+        <th scope="col">title</th>
+        <th scope="col">content</th>
+    </tr>
+    </thead>
+    <tbody>
+    {{#article}}
+
+    <tr>
+        <th>{{id}}</th>
+        <td>{{title}}</td>
+        <td>{{content}}</td>
+    </tr>
+    {{/article}}
+    </tbody>
+</table>
+<a href="/articles/{{article.id}}/edit" class="btn btn-primary">Edit</a> //수정버튼(링크)
+<a href="/articles">GO to List</a>
+{{>layouts/footer}}
+```
+##Controller
+```java
+   @GetMapping("/articles/{id}/edit")
+    public String edit(@PathVariable Long id,Model model){
+        Article articleEntity = articleRepository.findById(id).orElse(null);
+        model.addAttribute("article",articleEntity);
+        return "articles/edit";
+    }
+```
+>
+##View(edit)
+```java
+{{>layouts/header}}
+{{#article}} //이 태그덕에 article 키워드로 들어오는 모든 데이터는 acticle. 에서부터 접근 안해도 됨
+<form class="container" action="" method="post">
+    <div class="mb-3">
+        <label class="form-lable"> 제목 </label>
+        <input type="text" class="form-control" name="title" value={{title}}>
+    </div>
+    <div class="mb-3">
+        <label class="form-lable">내용</label>
+        <textarea class="form-control" rows="3" name="content">{{content}}</textarea>
+    </div>
+    <button type="submit" class="btn btn-primary">제출</button>
+    <a href="/articles/{{id}}">Back</a>
+</form>
+{{/article}}
+{{>layouts/footer}}
+```
