@@ -1,0 +1,151 @@
+#13강 링크와 리다이렉트 (Link & Redirect)
+
+## 1. 🔄 리다이렉트 (Redirect)
+
+> **개념:** 서버가 클라이언트(브라우저)에게 특정 URL로 **재요청(다시 접속)할 것을 지시**하는 기술.
+
+* **동작 원리:** 1. 클라이언트가 `/articles/create`로 데이터를 전송(POST).
+2. 서버는 데이터를 DB에 저장한 후, 브라우저에게 **`HTTP 302` 상태 코드**와 함께 새 주소(`Location: /articles/1`)를 응답으로 보냄.
+3. 브라우저는 응답을 받자마자 주소창을 자동으로 바꾸고, 해당 주소로 다시 접속(GET)함.
+* **사용 목적 (매우 중요):** * 글 등록 완료 후 브라우저를 상세 조회 페이지로 안전하게 이동시키기 위함.
+* 만약 리다이렉트를 쓰지 않고 단순 화면만 보여주면, 사용자가 **새로고침(F5)을 누를 때마다 똑같은 데이터가 중복 등록**되는 대참사가 발생함. 이를 방지하기 위해 사용함.
+
+
+
+---
+
+## 🔗 2. 링크 (Link)
+
+> **개념:** 웹 페이지에서 다른 페이지로 이동하기 위한 통로. HTML의 `<a>` 태그를 사용하여 구현한다.
+
+* **동작 원리:** 사용자가 링크를 클릭하면 브라우저는 지정된 주소(`href`)로 새로운 GET 요청을 보냄.
+* **특징:** 서버를 거쳐서 화면을 전환하는 리다이렉트와 달리, 사용자의 직접적인 클릭(이벤트)을 통해 브라우저가 직접 페이지를 이동함.
+
+---
+
+## 🛠️ 3. Controller 핵심 코드 분석
+
+```java
+@PostMapping("/articles/create")
+public String createArticle(ArticleForm form) {
+    // 1. DTO를 Entity로 변환
+    Article article = form.toEntity();
+    log.info("DB 저장 전 (ID 없음): " + article.toString());
+
+    // 2. Repository를 통해 Entity를 DB(H2 임시 메모리 창고)에 저장
+    // 우변의 save()를 거치며 생성된 ID 번호표가 쾅 박힌 새 객체가 좌변(saved)에 담김
+    Article saved = articleRepository.save(article);
+    log.info("DB 저장 후 (ID 발급 완료): " + saved.toString());
+    
+    // 3. 방금 생성된 상세 페이지(/articles/1 등)로 브라우저에게 재접속(리다이렉트) 지시
+    return "redirect:/articles/" + saved.getId();
+}
+
+```
+
+### 🔍 Q. 문자열 `"redirect:"`를 서버는 어떻게 감지할까?
+
+* **ViewResolver (감별사 객체)의 활약:**
+스프링 부트 내부에서 늘 대기 중인 `ViewResolver` 객체가 작동함. 이 객체 내부의 감별 메서드(`resolveViewName()`)가 반환된 문자열의 앞부분이 `"redirect:"`로 시작하는지 검사(`startsWith()`)함.
+만약 감지되면 이를 **HTTP 표준 프로토콜 신호(302 Found)로 변환**하여 브라우저에게 전송함.
+
+---
+
+## 🖥️ 4. View 구현 및 페이지 이동 흐름 (Mustache)
+
+사용자가 서비스 안에서 자연스럽게 돌아다닐 수 있도록 각 화면 하단에 `<a>` 태그(Link)를 배치하여 유기적인 이동 흐름을 완성함.
+
+### 📄 상세 조회 화면 (`show.mustache`)
+
+* **역할:** 특정 ID의 게시글 상세 정보를 표로 출력하고, 다시 전체 목록으로 돌아가는 통로를 제공함.
+
+```html
+{{>layouts/header}}
+<table class="table">
+    <thead>
+        <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Title</th>
+            <th scope="col">Content</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{#article}} {{! Controller에서 넘겨준 단일 객체 바인딩 }}
+        <tr>
+            <th>{{id}}</th>
+            <td>{{title}}</td>
+            <td>{{content}}</td>
+        </tr>
+        {{/article}}
+    </tbody>
+</table>
+<a href="/articles" class="btn btn-secondary">Go to List</a>
+{{>layouts/footer}}
+
+```
+
+### 📄 목록 조회 화면 (`index.mustache`)
+
+* **역할:** 전체 게시글 목록을 보여주며, **글 제목을 누르면 해당 글의 상세 조회 페이지로 이동**할 수 있게 링크를 동적으로 엮음.
+
+```html
+{{>layouts/header}}
+<table class="table">
+    <thead>
+        <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Title</th>
+            <th scope="col">Content</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{#articleList}} {{! Controller에서 넘겨준 리스트 반복 출력 }}
+        <tr>
+            <th>{{id}}</th>
+            <td><a href="/articles/{{id}}">{{title}}</a></td>
+            <td>{{content}}</td>
+        </tr>
+        {{/articleList}}
+    </tbody>
+</table>
+<a href="/articles/new" class="btn btn-primary">Go to Write</a>
+{{>layouts/footer}}
+
+```
+
+### 📄 새 글 작성 화면 (`new.mustache`)
+
+* **역할:** 사용자가 데이터를 입력하는 폼을 제공하며, 작성을 취소하고 목록으로 돌아갈 수 있는 통로를 제공함.
+
+```html
+{{>layouts/header}}
+<form class="container" action="/articles/create" method="post">
+    <div class="mb-3">
+        <label class="form-label">제목</label>
+        <input type="text" class="form-control" name="title">
+    </div>
+    <div class="mb-3">
+        <label class="form-label">내용</label>
+        <textarea class="form-control" rows="3" name="content"></textarea>
+    </div>
+    <button type="submit" class="btn btn-primary">제출</button>
+</form>
+<a href="/articles" class="btn btn-danger">Back</a>
+{{>layouts/footer}}
+
+```
+
+---
+
+### 💡 학습 총평 (한 줄 요약)
+
+> "웹 서비스에서 페이지 이동은 클라이언트가 직접 주소를 요청하는 링크(Link)와, 서버가 안전한 처리를 위해 다른 주소로 튕겨내 주는 리다이렉트(Redirect)라는 두 축을 통해 유기적으로 완성된다!"
+
+##추가로 알게된 것
+- url을 설정할때 /가 맨 앞에 붙으면 http://localhost:8080부터 시작하겠다는 기준점을 의미하고 /로 시작 안하는 url은 꼬리표처럼 달라붙는 주소  
+>
+
+**ex)**
+>/articles/update :  http://localhost:8080/articles/update
+>
+>articles/update : http://localhost:8080/articles/update/articles/update
