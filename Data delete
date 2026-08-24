@@ -1,0 +1,51 @@
+#16강 데이터 삭제하기
+>데이터 삭제는 Repository에 delete메서드를 이용해서 삭제하면 된다 Logic흐름은  
+> V(show) : <'a'> 태그를 이용해 delete주소를 컨트롤러에서 받게 함과 동시에 버튼 생성 -> C : 주소를 받고 Repository에서 해당 id 주소를 가져와 Entity에 넣는다 , 이후 if문과 delete메서드를 통해 해당 아이디 데이터를 삭제 작업해준다. 이후 리스트 페이지로 리다이렉트 -> V(index)
+
+##V(show)
+```java
+{{>layouts/header}}
+<table class="table">
+    <thead>
+    <tr>
+        <th scope="col">ID</th>
+        <th scope="col">title</th>
+        <th scope="col">content</th>
+    </tr>
+    </thead>
+    <tbody>
+    {{#article}}
+
+    <tr>
+        <th>{{id}}</th>
+        <td>{{title}}</td>
+        <td>{{content}}</td>
+    </tr>
+    {{/article}}
+    </tbody>
+</table>
+<a href="/articles/{{article.id}}/edit" class="btn btn-primary">Edit</a>
+<a href="/articles/{{article.id}}/delete" class="btn btn-primary">delete</a>
+<a href="/articles">GO to List</a>
+{{>layouts/footer}}
+```
+
+##Controller
+```java
+    @GetMapping("/articles/{id}/delete")
+    public String delete(@PathVariable Long id , RedirectAttributes rttr){
+        log.info("삭제 요청이 들어왔습니다!");
+
+        Article target = articleRepository.findById(id).orElse(null);
+
+        if(target != null){
+            articleRepository.delete(target);
+            rttr.addFlashAttribute("msg","삭제가 완료되었습니다"); // RedirectAttributes 인터페이스에서 가져온 메서드를 통해 삭제 이후 보여줄 텍스트 데이터를 추가한다. 물론 여기서 끝이 아니라 View파일에서 msg키워드로 데이터를 전해줘야 끝이다.
+
+        }
+        return "redirect:/articles"; // index파일로 리다이렉트
+    }
+```
+
+##이번 시간 추가로 알게된것
+- 만약 addFlashAttribute가 아니라 Model을 통해서 텍스트 데이터를 보낸거라면 리다이렉트를 만난 순간 서버는 페이지를 새로고침 하는거나 마찬가지라 Model에 담긴 텍스트 데이터도 동시에 삭제가 된다. 하지만 addFlashAttribute는 리다이렉트를 만나도 데이터가 삭제되지않게 딱 1회성으로만 데이터를 남겨두고 뷰에 전달해준다
