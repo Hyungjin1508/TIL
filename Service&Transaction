@@ -1,0 +1,160 @@
+##20강 서비스 계층과 트렌젝션
+###service란?
+>여태까지 서버는 json형태에 데이터를 repository에서 가져오고 저장하고 다 했는데 이 귀찮은 과정을 service라는 클래스를 만들어 보조 요리사 느낌으로다가 이 잡일을 다 수행해주고 API컨트롤러는 메인 주방장 느낌으로 데이터를 받아오고 , 전달하고 , 다시 받아와서 전달해주는 간결한 코드가 완성이 되는것이다 이게 서비스에 역할이다 ->그냥 잡일 다해주는 에이스 요리사
+
+##간결해진 API컨트롤러
+```java
+package com.example.firstprj.api;
+
+import com.example.firstprj.dto.ArticleForm;
+import com.example.firstprj.entity.Article;
+import com.example.firstprj.repository.ArticleRepository;
+import com.example.firstprj.service.ArticleService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController//Rest API용 컨트롤러 , Json을 반환
+
+public class FirstApiController {
+    @Autowired
+    private ArticleService articleService;
+
+    //Get 요청
+    @GetMapping("/api/articles")
+    public List<Article> index(){
+        return articleService.index();
+    }
+
+    @GetMapping("/api/articles/{id}")
+    public Article Index(@PathVariable Long id){
+        return articleService.Index(id);
+    }
+
+    @PostMapping("/api/articles")
+    public ResponseEntity<Article> create(@RequestBody ArticleForm dto){ //Rest API를 통한 데이터는 @RequestBody 어노테이션이 필요
+        Article created = articleService.create(dto);
+
+        return (created != null) ? ResponseEntity.status(HttpStatus.OK).body(created) : ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+    }
+
+    //수정
+    @PatchMapping("api/articles/{id}")
+    public ResponseEntity<Article> update(@RequestBody ArticleForm dto , @PathVariable Long id){ // Rest API로 들어오는 데이터는 dto에,URL에 들어있는 id는 파라미터 id에 넣어라
+        Article updated = articleService.update(dto ,id);
+        return (updated!=null) ? ResponseEntity.status(HttpStatus.OK).body(updated) : ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+    }
+
+    @DeleteMapping("/api/articles/{id}")
+    public ResponseEntity<Article> Delete(@PathVariable Long id){
+
+        Article target = articleService.delete(id);
+
+        return (target!=null) ? ResponseEntity.status(HttpStatus.OK).build() : ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+
+    }
+}
+```
+
+##잡일 다 해주는 Service
+```java
+package com.example.firstprj.service;
+
+import com.example.firstprj.dto.ArticleForm;
+import com.example.firstprj.entity.Article;
+import com.example.firstprj.repository.ArticleRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+@Service // 해당 클래스를 서비스로 인식하여 스프링부트에 객체를 생성(등록)
+public class ArticleService {
+    @Autowired
+    private ArticleRepository articleRepository;
+
+    public List<Article> index() {
+
+        return articleRepository.findAll();
+    }
+
+
+    public Article Index(Long id) {
+        return articleRepository.findById(id).orElse(null);
+    }
+
+    public Article create(ArticleForm dto) {
+        Article article = dto.toEntity();
+        return articleRepository.save(article);
+
+    }
+
+    public Article update(ArticleForm dto, Long id) {
+        Article article = dto.toEntity(); // 수정한 데이터를 Entity로 번역해서 저장
+
+        Article target = articleRepository.findById(id).orElse(null); // URL에 id가 기존에 Repository에 존재하는 id인지 찾아라 , 이때 target에는 해당 id에 들어있는 데이터(title,content)가 다 들어간다
+
+        if (target == null || id != article.getId()) { // 기존 데이터가 들어있는 target이 null이거나 url에 있는 id가 수정된 dto에 있는 id가 다르면 실행해라
+            return null;
+        }
+
+        target.patch(article); // patch메서드에 수정된 article객체를 파라미터에 보내줬을때 새로운 데이터가 있으면 그거대로 Repository에 넣기 위한 코드
+        Article updated = articleRepository.save(target); // 만약 데이터중에 빼먹은게 있더라도 target은 기존에 있던 데이터가
+        return updated;
+        }
+
+    public Article delete(Long id) {
+        //삭제할 id를 조회
+        Article article = articleRepository.findById(id).orElse(null);
+
+
+        if (article == null){ // 해당 아이디가 조회가 되지 않는다면
+            return null;
+        }
+
+        //해당 데이터 삭제
+        articleRepository.delete(article);
+        return article;
+    }
+}
+
+```
+
+##트랜잭션
+>쉽게 말해 프로그램이 실행되는 전과정을 의미하는데 예외처리가 될 경우 기존에 담겨있던 데이터가 남아 있으면 안되기 때문에 리셋시키는 "롤백"이 수행된다.
+
+##APIController
+```java
+
+    @PostMapping("/api/transaction-test")
+    public ResponseEntity<List<Article>> transactionTest(@RequestBody   List<ArticleForm> dtos){
+        List<Article> createdList = articleService.createArticles(dtos);
+
+        return (createdList != null) ? ResponseEntity.status(HttpStatus.OK).body(createdList) : ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+
+    }
+```
+
+##Service
+```java
+@Transactional // 해당 메서드를 트렌젝션으로 묶는다.
+    public List<Article> createArticles(List<ArticleForm> dtos) {
+        //stream()을 통해 json을 나열하고 map()을 통해 Entity로 변환하고 collect()를 통해 Entity를 List에 담는다
+        List<Article> articleList = dtos.stream().map(dto -> dto.toEntity()).collect(Collectors.toList());
+
+        articleList.stream().forEach(article -> articleRepository.save(article)); // stream()을 통해 전 줄에 저장한 List를 껍질을 벗겨 Article형태로 나열하고 foreach()를 통해 Repository에 하나씩 save
+
+        articleRepository.findById(-1L).orElseThrow(() -> new IllegalArgumentException("결제 실패!")); // 이건 그냥 테스트 해볼라고 억지에러
+
+        return articleList;
+    }
+```
+##기억하면 좋을 거
+- @Transactional : 해당 메서드를 트렌젝션으로 묶는다.
+---
